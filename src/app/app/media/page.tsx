@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { getAppState, saveAppState } from "@/lib/store";
+import { deleteMediaBlob, getMediaBlob, saveMediaBlob } from "@/lib/mediaBlobDb";
 import { MediaFile } from "@/lib/supabase";
 import {
   Upload,
@@ -30,21 +31,46 @@ export default function MediaPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const update = () => setState(getAppState());
-    update();
+    let cancelled = false;
+    const hydrateBlobs = async () => {
+      const s = getAppState();
+      let changed = false;
+      const hydrated = await Promise.all(
+        s.mediaFiles.map(async (m) => {
+          const blob = await getMediaBlob(m.id);
+          if (blob) {
+            changed = true;
+            return { ...m, url: URL.createObjectURL(blob) };
+          }
+          return m;
+        })
+      );
+      if (!cancelled) {
+        setState(changed ? { ...s, mediaFiles: hydrated } : s);
+      }
+    };
+    void hydrateBlobs();
+    const update = () => {
+      void hydrateBlobs();
+    };
     window.addEventListener("app_state_updated", update);
-    return () => window.removeEventListener("app_state_updated", update);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("app_state_updated", update);
+    };
   }, []);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     const currentState = getAppState();
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
+      const id = "media_" + Date.now() + "_" + i;
+      await saveMediaBlob(id, file);
       const newFile: MediaFile = {
-        id: "media_" + Date.now() + "_" + i,
+        id,
         name: file.name,
         storage_path: `uploads/${file.name}`,
         url: URL.createObjectURL(file),
@@ -60,7 +86,8 @@ export default function MediaPage() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleDeleteMedia = (id: string, size: number) => {
+  const handleDeleteMedia = async (id: string, size: number) => {
+    await deleteMediaBlob(id);
     const currentState = getAppState();
     currentState.mediaFiles = currentState.mediaFiles.filter((m) => m.id !== id);
     currentState.profile.storage_used = Math.max(0, currentState.profile.storage_used - size);
@@ -248,13 +275,29 @@ export default function MediaPage() {
                   </p>
                   <div className="flex items-center justify-between text-[10px] text-neutral-400 mt-2">
                     <span>{(media.size / (1024 * 1024)).toFixed(1)} MB</span>
-                    <button
-                      onClick={() => handleDeleteMedia(media.id, media.size)}
-                      className="p-1 hover:text-rose-400 transition"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/app/queue?mediaId=${encodeURIComponent(media.id)}`}
+                        className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 hover:bg-blue-500/25 font-semibold transition"
+                        title="Post to Facebook"
+                      >
+                        FB
+                      </Link>
+                      <Link
+                        href={`/app/youtube?mediaId=${encodeURIComponent(media.id)}`}
+                        className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 font-semibold transition"
+                        title="Upload to YouTube"
+                      >
+                        YT
+                      </Link>
+                      <button
+                        onClick={() => handleDeleteMedia(media.id, media.size)}
+                        className="p-1 hover:text-rose-400 transition"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

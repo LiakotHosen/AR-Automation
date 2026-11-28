@@ -15,12 +15,12 @@ export interface PlatformConfig {
 }
 
 export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
-  brandName: "AI Automation",
+  brandName: "AR Automation",
   tagline: "Facebook & YouTube Autopilot Scheduling Suite",
   supportWhatsApp: "8801700000000", // Clean standard placeholder (Bangladesh format or admin configured)
   supportWhatsAppDisplay: "+880 1700-000000",
-  supportFacebookUrl: "https://facebook.com/AIAutomationOfficial",
-  supportEmail: "support@aiautomation.live",
+  supportFacebookUrl: "https://facebook.com/ARAutomationOfficial",
+  supportEmail: "support@arautomation.live",
   plans: {
     basic: {
       name: "Basic",
@@ -56,7 +56,12 @@ export function getPlatformConfig(): PlatformConfig {
       localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(DEFAULT_PLATFORM_CONFIG));
       return DEFAULT_PLATFORM_CONFIG;
     }
-    return { ...DEFAULT_PLATFORM_CONFIG, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    const merged = { ...DEFAULT_PLATFORM_CONFIG, ...parsed };
+    if (merged.brandName === "AI Automation") {
+      merged.brandName = DEFAULT_PLATFORM_CONFIG.brandName;
+    }
+    return merged;
   } catch {
     return DEFAULT_PLATFORM_CONFIG;
   }

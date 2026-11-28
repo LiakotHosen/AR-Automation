@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { GeminiKeysPanel } from "@/components/ai/GeminiKeysPanel";
 import { getAppState, saveAppState } from "@/lib/store";
 import {
   KeyRound,
@@ -9,49 +10,57 @@ import {
   Mic,
   Copy,
   CheckCircle2,
-  ExternalLink,
-  Plus,
-  Lock,
 } from "lucide-react";
-import { YoutubeIcon } from "@/components/icons/SocialIcons";
+import { YoutubeIcon, FacebookIcon } from "@/components/icons/SocialIcons";
 
 export default function SettingsPage() {
-  const [state, setState] = useState(getAppState());
   const [copyrightKey, setCopyrightKey] = useState("");
   const [ytApiKey, setYtApiKey] = useState("");
   const [googleClientId, setGoogleClientId] = useState("");
   const [googleClientSecret, setGoogleClientSecret] = useState("");
+  const [fbAppId, setFbAppId] = useState("");
+  const [fbAppSecret, setFbAppSecret] = useState("");
   const [elevenLabsKey, setElevenLabsKey] = useState("");
+  const [origin, setOrigin] = useState("https://arautomation.live");
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    const s = getAppState();
-    setState(s);
-    setCopyrightKey(s.apiKeys.copyright_api_key || "");
-    setYtApiKey(s.apiKeys.youtube_api_key || "");
-    setGoogleClientId(s.apiKeys.google_client_id || "");
-    setGoogleClientSecret(s.apiKeys.google_client_secret || "");
-    setElevenLabsKey(s.apiKeys.elevenlabs_api_key || "");
+    const t = window.setTimeout(() => {
+      setOrigin(window.location.origin);
+      const s = getAppState();
+      setCopyrightKey(s.apiKeys.copyright_api_key || "");
+      setYtApiKey(s.apiKeys.youtube_api_key || "");
+      setGoogleClientId(s.apiKeys.google_client_id || "");
+      setGoogleClientSecret(s.apiKeys.google_client_secret || "");
+      setFbAppId(s.apiKeys.fb_app_id || "");
+      setFbAppSecret(s.apiKeys.fb_app_secret || "");
+      setElevenLabsKey(s.apiKeys.elevenlabs_api_key || "");
+    }, 0);
+    return () => window.clearTimeout(t);
   }, []);
 
   const handleSaveKeys = (e: React.FormEvent) => {
     e.preventDefault();
     const currentState = getAppState();
     currentState.apiKeys = {
-      copyright_api_key: copyrightKey,
-      youtube_api_key: ytApiKey,
-      google_client_id: googleClientId,
-      google_client_secret: googleClientSecret,
-      elevenlabs_api_key: elevenLabsKey,
+      ...currentState.apiKeys,
+      copyright_api_key: copyrightKey.trim(),
+      youtube_api_key: ytApiKey.trim(),
+      google_client_id: googleClientId.trim(),
+      google_client_secret: googleClientSecret.trim(),
+      fb_app_id: fbAppId.trim(),
+      fb_app_secret: fbAppSecret.trim(),
+      elevenlabs_api_key: elevenLabsKey.trim(),
     };
     saveAppState(currentState);
-    setSavedMessage("All API keys and credentials saved securely!");
+    setSavedMessage("All API keys and credentials saved!");
     setTimeout(() => setSavedMessage(null), 3000);
   };
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    alert("Copied: " + text);
+    setSavedMessage("Copied to clipboard: " + text);
+    setTimeout(() => setSavedMessage(null), 2500);
   };
 
   return (
@@ -75,6 +84,17 @@ export default function SettingsPage() {
         )}
 
         <form onSubmit={handleSaveKeys} className="space-y-6">
+          {/* 0. Google Gemini API Keys (Shared across AI Clipper & AI Tools) */}
+          <div className="p-6 rounded-2xl bg-[#150f14] border border-white/5 space-y-2">
+            <GeminiKeysPanel
+              defaultOpen={true}
+              onNotify={(_type, text) => {
+                setSavedMessage(text);
+                setTimeout(() => setSavedMessage(null), 3000);
+              }}
+            />
+          </div>
+
           {/* 1. Copyright Check Key */}
           <div className="p-6 rounded-2xl bg-[#150f14] border border-white/5 space-y-4">
             <div className="flex items-center gap-3">
@@ -148,12 +168,12 @@ export default function SettingsPage() {
                   <input
                     type="text"
                     readOnly
-                    value="https://ai-automation.live"
+                    value={origin}
                     className="flex-1 p-2 rounded-lg bg-black/40 border border-white/10 text-xs font-mono text-neutral-300"
                   />
                   <button
                     type="button"
-                    onClick={() => copyToClipboard("https://ai-automation.live")}
+                    onClick={() => copyToClipboard(origin)}
                     className="p-2 rounded-lg bg-white/[0.04] text-neutral-300 hover:text-white"
                   >
                     <Copy className="w-4 h-4" />
@@ -167,12 +187,12 @@ export default function SettingsPage() {
                   <input
                     type="text"
                     readOnly
-                    value="https://ai-automation.live/api/public/youtube/callback"
+                    value={`${origin}/api/public/youtube/callback`}
                     className="flex-1 p-2 rounded-lg bg-black/40 border border-white/10 text-xs font-mono text-neutral-300"
                   />
                   <button
                     type="button"
-                    onClick={() => copyToClipboard("https://ai-automation.live/api/public/youtube/callback")}
+                    onClick={() => copyToClipboard(`${origin}/api/public/youtube/callback`)}
                     className="p-2 rounded-lg bg-white/[0.04] text-neutral-300 hover:text-white"
                   >
                     <Copy className="w-4 h-4" />
@@ -198,6 +218,63 @@ export default function SettingsPage() {
                     value={googleClientSecret}
                     onChange={(e) => setGoogleClientSecret(e.target.value)}
                     placeholder="GOCSPX-••••••••"
+                    className="w-full p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 3b. Meta / Facebook App OAuth Credentials */}
+          <div className="p-6 rounded-2xl bg-[#150f14] border border-white/5 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#1877f2]/15 text-[#4e9af7] flex items-center justify-center">
+                <FacebookIcon className="w-5 h-5 fill-current" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">Facebook Scheduler — Meta App ID & Secret</h2>
+                <p className="text-xs text-neutral-400">Used for: 1-click OAuth Page connection (optional if pasting Graph Explorer tokens)</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[11px] text-neutral-400 mb-1">Valid OAuth Redirect URI</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={`${origin}/api/public/facebook/callback`}
+                    className="flex-1 p-2 rounded-lg bg-black/40 border border-white/10 text-xs font-mono text-neutral-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(`${origin}/api/public/facebook/callback`)}
+                    className="p-2 rounded-lg bg-white/[0.04] text-neutral-300 hover:text-white"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">Meta App ID</label>
+                  <input
+                    type="text"
+                    value={fbAppId}
+                    onChange={(e) => setFbAppId(e.target.value)}
+                    placeholder="123456789012345"
+                    className="w-full p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-neutral-400 mb-1">Meta App Secret</label>
+                  <input
+                    type="password"
+                    value={fbAppSecret}
+                    onChange={(e) => setFbAppSecret(e.target.value)}
+                    placeholder="••••••••••••••••"
                     className="w-full p-2.5 rounded-xl bg-black/40 border border-white/10 text-xs font-mono text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500"
                   />
                 </div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sparkles, Mail, Lock, ArrowRight } from "lucide-react";
 import { getAppState, saveAppState } from "@/lib/store";
+import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,18 +20,47 @@ export default function LoginPage() {
     setError("");
 
     try {
-      // Simulate/perform login and update state
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { error: authErr } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (authErr) {
+          setError(authErr.message);
+          setLoading(false);
+          return;
+        }
+
+        const meRes = await fetch("/api/auth/me");
+        const me = await meRes.json().catch(() => null);
+        if (me?.profile) {
+          const state = getAppState();
+          state.profile = me.profile;
+          if (Array.isArray(me.tokenHistory) && me.tokenHistory.length > 0) {
+            state.tokenHistory = me.tokenHistory;
+          }
+          saveAppState(state);
+        }
+
+        const nextParam = new URLSearchParams(window.location.search).get("next");
+        router.push(nextParam && nextParam.startsWith("/") ? nextParam : "/app");
+        router.refresh();
+        return;
+      }
+
+      // Local demo fallback when .env.local is not configured yet
       const state = getAppState();
       if (email.trim()) {
-        state.profile.email = email;
-        state.profile.display_name = email.split("@")[0];
+        state.profile.email = email.trim();
+        state.profile.display_name = email.trim().split("@")[0];
         saveAppState(state);
       }
       setTimeout(() => {
         router.push("/app");
-      }, 500);
-    } catch (err: any) {
-      setError(err?.message || "Login failed");
+      }, 300);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Login failed");
       setLoading(false);
     }
   };
@@ -42,8 +72,13 @@ export default function LoginPage() {
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 flex items-center justify-center shadow-glow mb-4">
             <Sparkles className="w-6 h-6 text-white" />
           </div>
-          <h1 className="text-xl font-bold text-white mb-1">Sign in to AI Automation</h1>
+          <h1 className="text-xl font-bold text-white mb-1">Sign in to AR Automation</h1>
           <p className="text-xs text-neutral-400">Access your Facebook and YouTube scheduling suite</p>
+          {!isSupabaseConfigured && (
+            <span className="mt-2 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] text-amber-300">
+              Local Demo Mode (add .env.local for live Supabase Auth)
+            </span>
+          )}
         </div>
 
         {error && (
@@ -99,7 +134,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-8 pt-6 border-t border-white/5 text-center text-xs text-neutral-400">
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link href="/signup" className="text-rose-400 font-semibold hover:underline">
             Create free account (+20 tokens)
           </Link>

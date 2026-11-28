@@ -1,9 +1,24 @@
-import { createClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://owkjaofvxnqqsckxsbtr.supabase.co";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_c5UuHptLF0g3HG58Vx7tbA_kL_mrfy9";
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() || "";
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+
+let browserClient: SupabaseClient | null = null;
+
+export function getSupabaseBrowserClient(): SupabaseClient | null {
+  if (!isSupabaseConfigured) return null;
+  if (!browserClient) {
+    browserClient = createBrowserClient(supabaseUrl, supabaseAnonKey);
+  }
+  return browserClient;
+}
+
+export const supabase = isSupabaseConfigured
+  ? createBrowserClient(supabaseUrl, supabaseAnonKey)
+  : null;
 
 export interface Profile {
   id: string;
@@ -11,6 +26,7 @@ export interface Profile {
   display_name: string;
   avatar_url?: string;
   role: 'individual' | 'admin';
+  status?: 'active' | 'suspended';
   token_balance: number;
   storage_used: number;
   storage_limit: number;
@@ -45,11 +61,14 @@ export interface QueuePost {
   page_name?: string;
   post_type: 'reel' | 'video' | 'photo' | 'text';
   media_url?: string;
+  media_id?: string;
   title?: string;
   caption: string;
   scheduled_at: string;
   status: 'pending' | 'processing' | 'published' | 'failed';
   published_post_id?: string;
+  permalink_url?: string;
+  error_message?: string;
 }
 
 export interface YtChannel {
@@ -58,18 +77,24 @@ export interface YtChannel {
   title: string;
   thumbnail_url?: string;
   daily_quota_used: number;
+  has_tokens?: boolean;
 }
 
 export interface YtPost {
   id: string;
   channel_id: string;
+  channel_title?: string;
   media_url: string;
+  media_id?: string;
   title: string;
   description: string;
   tags: string[];
   visibility: 'public' | 'unlisted' | 'private';
+  made_for_kids?: boolean;
   scheduled_at: string;
   status: 'pending' | 'processing' | 'published' | 'failed';
+  published_video_id?: string;
+  error_message?: string;
 }
 
 export interface MediaFile {

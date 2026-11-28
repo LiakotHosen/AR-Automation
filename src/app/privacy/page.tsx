@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-sm font-bold text-white mb-2">1. Information We Collect</h2>
           <p>
-            AI Automation collects your account email, display name, and Meta Graph API access tokens solely to schedule posts, fetch follower insights, and automate video publishing on the Facebook Pages and YouTube channels you connect.
+            AR Automation collects your account email, display name, and Meta Graph API access tokens solely to schedule posts, fetch follower insights, and automate video publishing on the Facebook Pages and YouTube channels you connect.
           </p>
         </section>
 

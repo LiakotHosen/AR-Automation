@@ -3,38 +3,49 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { getPlatformConfig, savePlatformConfig, PlatformConfig } from "@/lib/config";
+import { getPlatformConfig, PlatformConfig } from "@/lib/config";
+import { adminSavePlatformSettings } from "@/lib/adminStore";
 import {
-  Settings,
   ArrowLeft,
   CheckCircle2,
-  MessageCircle,
-  Mail,
+  AlertCircle,
   Bell,
   Save,
-  AlertTriangle,
 } from "lucide-react";
-import { FacebookIcon } from "@/components/icons/SocialIcons";
 
 export default function AdminSettingsPage() {
-  const [config, setConfig] = useState<PlatformConfig>(getPlatformConfig());
-  const [message, setMessage] = useState<string | null>(null);
+  const [config, setConfig] = useState<PlatformConfig>(() => getPlatformConfig());
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    setConfig(getPlatformConfig());
+    const sync = () => setConfig(getPlatformConfig());
+    window.addEventListener("platform_config_updated", sync);
+    return () => window.removeEventListener("platform_config_updated", sync);
   }, []);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    savePlatformConfig(config);
-    setMessage("Global platform configurations saved successfully!");
-    setTimeout(() => setMessage(null), 3000);
+    setSaving(true);
+    const res = await adminSavePlatformSettings(config);
+    setSaving(false);
+
+    if (!res.ok) {
+      setMessage({ type: "error", text: res.error || "Failed to save settings" });
+    } else {
+      setMessage({
+        type: "success",
+        text: res.live
+          ? "Global platform settings saved to Supabase database!"
+          : "Global platform settings saved locally (Demo Mode)!",
+      });
+    }
+    setTimeout(() => setMessage(null), 3500);
   };
 
   return (
     <DashboardLayout>
       <div className="space-y-8 max-w-4xl">
-        {/* Navigation Breadcrumb */}
         <Link
           href="/app/admin"
           className="inline-flex items-center gap-2 text-xs text-rose-400 hover:underline"
@@ -42,7 +53,6 @@ export default function AdminSettingsPage() {
           <ArrowLeft className="w-4 h-4" /> Back to Admin Center
         </Link>
 
-        {/* Title */}
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             Global Platform Settings
@@ -53,14 +63,23 @@ export default function AdminSettingsPage() {
         </div>
 
         {message && (
-          <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{message}</span>
+          <div
+            className={`p-4 rounded-xl border text-xs flex items-center gap-2 ${
+              message.type === "success"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                : "bg-rose-500/10 border-rose-500/30 text-rose-400"
+            }`}
+          >
+            {message.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{message.text}</span>
           </div>
         )}
 
         <form onSubmit={handleSave} className="space-y-6">
-          {/* Brand & Support Channels */}
           <div className="p-6 rounded-2xl bg-[#150f14] border border-white/5 space-y-4">
             <h2 className="text-sm font-bold text-white">Brand & Support Channels</h2>
 
@@ -131,7 +150,6 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
-          {/* System Announcement Banner */}
           <div className="p-6 rounded-2xl bg-[#150f14] border border-white/5 space-y-4">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Bell className="w-4 h-4 text-amber-400" /> Platform Announcement Banner
@@ -163,12 +181,13 @@ export default function AdminSettingsPage() {
             </label>
           </div>
 
-          {/* Save Button */}
           <button
             type="submit"
-            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-semibold text-xs shadow-glow-sm transition flex items-center justify-center gap-2"
+            disabled={saving}
+            className="w-full py-3.5 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-semibold text-xs shadow-glow-sm transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <Save className="w-4 h-4" /> Save Global Settings
+            <Save className="w-4 h-4" />
+            {saving ? "Saving Settings..." : "Save Global Settings"}
           </button>
         </form>
       </div>

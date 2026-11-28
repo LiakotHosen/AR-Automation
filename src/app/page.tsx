@@ -9,15 +9,12 @@ import {
   Send,
   Trash2,
   CloudDownload,
-  Cloud,
   ChevronDown,
   MessageCircle,
   Check,
-  ShieldCheck,
-  ArrowRight,
 } from "lucide-react";
 import { FacebookIcon } from "@/components/icons/SocialIcons";
-import { getPlatformConfig } from "@/lib/config";
+import { getPlatformConfig, savePlatformConfig } from "@/lib/config";
 
 export default function LandingPage() {
   const [config, setConfig] = useState(getPlatformConfig());
@@ -28,6 +25,14 @@ export default function LandingPage() {
   useEffect(() => {
     const update = () => setConfig(getPlatformConfig());
     window.addEventListener("platform_config_updated", update);
+    void fetch("/api/public/config")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.configured && data?.config) {
+          savePlatformConfig(data.config);
+        }
+      })
+      .catch(() => undefined);
     return () => window.removeEventListener("platform_config_updated", update);
   }, []);
 
@@ -44,11 +49,11 @@ export default function LandingPage() {
   const faqs = [
     {
       q: "Will my Facebook page get banned?",
-      a: "No. AI Automation uses Meta's official Graph API and standard permissions (pages_manage_posts). We post through legitimate Graph endpoints with configurable time intervals so your account remains 100% secure.",
+      a: `No. ${config.brandName} uses Meta's official Graph API and standard permissions (pages_manage_posts). We post through legitimate Graph endpoints with configurable time intervals so your account remains 100% secure.`,
     },
     {
       q: "Do I need to keep my PC on?",
-      a: "No! AI Automation runs 100% in the cloud. Once you queue your videos or set up ADU (Auto Download & Upload), you can close your browser or turn off your PC and our cloud workers will publish your content on schedule.",
+      a: `No! ${config.brandName} runs 100% in the cloud. Once you queue your videos or set up ADU (Auto Download & Upload), you can close your browser or turn off your PC and our cloud workers will publish your content on schedule.`,
     },
     {
       q: "Is it expensive?",
@@ -196,10 +201,10 @@ export default function LandingPage() {
           </div>
 
           <div className="p-6 rounded-2xl bg-[#150f14] border border-white/5 hover:border-rose-500/30 transition group">
-            <Cloud className="w-8 h-8 text-rose-500 mb-4 group-hover:scale-110 transition transform" />
-            <h3 className="text-base font-bold text-white mb-2">100% Cloud Architecture</h3>
+            <Sparkles className="w-8 h-8 text-rose-500 mb-4 group-hover:scale-110 transition transform" />
+            <h3 className="text-base font-bold text-white mb-2">AI Clipper &amp; VoiceFX</h3>
             <p className="text-xs text-neutral-400 leading-relaxed">
-              Nothing to install on your machine. Close your laptop and let our cloud workers keep your pages active 24/7.
+              Google Gemini detects viral stories from links or uploads — with Hormozi yellow captions, 9:16 Blur BG, and live voice changer.
             </p>
           </div>
         </div>

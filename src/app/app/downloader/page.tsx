@@ -26,7 +26,7 @@ export default function DownloaderPage() {
   } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const handleFetchVideo = (e: React.FormEvent) => {
+  const handleFetchVideo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim()) return;
 
@@ -34,20 +34,28 @@ export default function DownloaderPage() {
     setDownloadedItem(null);
     setMessage(null);
 
-    setTimeout(() => {
-      setLoading(false);
-      let platform = "Facebook";
-      if (url.includes("tiktok")) platform = "TikTok (No Watermark)";
-      if (url.includes("youtube") || url.includes("youtu.be")) platform = "YouTube HD";
-
-      setDownloadedItem({
-        title: "Viral High Engagement Reel #Trending2026",
-        thumbnail: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80",
-        videoUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-        platform,
-        duration: "00:32",
+    try {
+      const res = await fetch("/api/download/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: url.trim() }),
       });
-    }, 1200);
+      const data = await res.json();
+      if (!res.ok || !data?.downloadUrl) {
+        throw new Error(data?.error || "Failed to fetch video stream");
+      }
+      setDownloadedItem({
+        title: data.title || "Viral High Engagement Reel",
+        thumbnail: data.thumbnail || "",
+        videoUrl: data.downloadUrl,
+        platform: data.platform || "Video",
+        duration: `00:${String(data.duration || 32).padStart(2, "0")}`,
+      });
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Failed to fetch video");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSaveToMediaLibrary = () => {

@@ -4,6 +4,13 @@ import { Profile, FbAccount, FbPage, QueuePost, YtChannel, YtPost, MediaFile, Ad
 
 const STORAGE_KEY = "ai_automation_app_state";
 
+export interface GeminiKeyEntry {
+  key: string;
+  masked: string;
+  status: "ok" | "limit" | "bad";
+  message?: string;
+}
+
 export interface UserApiKeys {
   elevenlabs_api_key?: string;
   youtube_api_key?: string;
@@ -12,6 +19,8 @@ export interface UserApiKeys {
   copyright_api_key?: string;
   fb_app_id?: string;
   fb_app_secret?: string;
+  gemini_api_key?: string;
+  gemini_keys?: GeminiKeyEntry[];
 }
 
 export interface AppState {
@@ -71,10 +80,30 @@ export function getAppState(): AppState {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STATE));
       return DEFAULT_STATE;
     }
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    return {
+      ...DEFAULT_STATE,
+      ...parsed,
+      profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) },
+      apiKeys: { ...DEFAULT_STATE.apiKeys, ...(parsed.apiKeys || {}) },
+      fbAccounts: parsed.fbAccounts ?? [],
+      fbPages: parsed.fbPages ?? [],
+      queuePosts: parsed.queuePosts ?? [],
+      ytChannels: parsed.ytChannels ?? [],
+      ytPosts: parsed.ytPosts ?? [],
+      mediaFiles: parsed.mediaFiles ?? [],
+      aduSources: parsed.aduSources ?? [],
+      tokenHistory: parsed.tokenHistory ?? DEFAULT_STATE.tokenHistory,
+    };
   } catch {
     return DEFAULT_STATE;
   }
+}
+
+export function maskApiKey(key: string): string {
+  const k = key.trim();
+  if (k.length <= 8) return "••••" + k.slice(-2);
+  return `${k.slice(0, 4)}••••${k.slice(-4)}`;
 }
 
 export function saveAppState(state: AppState) {

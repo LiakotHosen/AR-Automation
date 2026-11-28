@@ -14,7 +14,6 @@ import {
   AlertTriangle,
   HardDrive,
   ArrowRight,
-  Sparkles,
 } from "lucide-react";
 import { FacebookIcon } from "@/components/icons/SocialIcons";
 
@@ -47,7 +46,7 @@ export default function OverviewPage() {
           <h1 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-2">
             Hi, {profile.display_name} <span className="inline-block animate-bounce">👋</span>
           </h1>
-          <p className="text-xs text-neutral-400 mt-1">Here's what's happening across your pages.</p>
+          <p className="text-xs text-neutral-400 mt-1">Here&apos;s what&apos;s happening across your pages.</p>
         </div>
 
         {/* 8 Stats Metrics Grid */}
@@ -134,6 +133,45 @@ export default function OverviewPage() {
             <p className="text-2xl font-black text-white">{failedUploads}</p>
             <p className="text-xs text-neutral-400 mt-0.5">Failed uploads</p>
           </div>
+        </div>
+
+        {/* Quick AI Studio Shortcuts */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Link
+            href="/app/ai-clipper"
+            className="p-5 rounded-2xl bg-gradient-to-br from-rose-950/35 to-[#150f14] border border-rose-500/25 hover:border-rose-500/50 transition flex items-center justify-between gap-4 group"
+          >
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-white">AI Clipper</span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                  NEW
+                </span>
+              </div>
+              <p className="text-xs text-neutral-400 mt-1">
+                Find viral stories with Gemini AI, Hormozi yellow captions, and live VoiceFX.
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-rose-400 group-hover:translate-x-1 transition shrink-0" />
+          </Link>
+
+          <Link
+            href="/app/video-editor"
+            className="p-5 rounded-2xl bg-[#150f14] border border-white/5 hover:border-rose-500/30 transition flex items-center justify-between gap-4 group"
+          >
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-white">AI Video Editor</span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/5 text-neutral-300 border border-white/10">
+                  1080p
+                </span>
+              </div>
+              <p className="text-xs text-neutral-400 mt-1">
+                Multi-track Canvas studio with Ken Burns motion, voiceovers, and face blur.
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-rose-400 group-hover:translate-x-1 transition shrink-0" />
+          </Link>
         </div>
 
         {/* ADU Active Pages Card */}

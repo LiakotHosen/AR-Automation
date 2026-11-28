@@ -3,15 +3,38 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Sparkles, Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
+    if (!email.trim()) return;
+    setLoading(true);
+    setError("");
+
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { error: resetErr } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          { redirectTo: `${window.location.origin}/auth/callback?next=/app/profile` }
+        );
+        if (resetErr) {
+          setError(resetErr.message);
+          setLoading(false);
+          return;
+        }
+      }
       setSubmitted(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Reset failed");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -23,8 +46,14 @@ export default function ResetPasswordPage() {
             <Sparkles className="w-6 h-6 text-white" />
           </div>
           <h1 className="text-xl font-bold text-white mb-1">Reset your password</h1>
-          <p className="text-xs text-neutral-400">We'll send password recovery instructions to your email</p>
+          <p className="text-xs text-neutral-400">We&apos;ll send password recovery instructions to your email</p>
         </div>
+
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs text-center">
+            {error}
+          </div>
+        )}
 
         {submitted ? (
           <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs text-center space-y-3">
@@ -54,9 +83,10 @@ export default function ResetPasswordPage() {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-semibold text-xs shadow-glow-sm transition"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-semibold text-xs shadow-glow-sm transition disabled:opacity-50"
             >
-              Send Reset Link
+              {loading ? "Sending..." : "Send Reset Link"}
             </button>
 
             <div className="text-center pt-4">

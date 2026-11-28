@@ -1,6 +1,6 @@
 "use client";
 
-import { Profile } from "./supabase";
+import { PlatformConfig, savePlatformConfig } from "./config";
 
 export interface AdminUser {
   id: string;
@@ -17,7 +17,7 @@ export interface AdminAuditEntry {
   id: string;
   admin_name: string;
   target_user: string;
-  action: "credit_tokens" | "debit_tokens" | "change_role" | "update_plan";
+  action: "credit_tokens" | "debit_tokens" | "change_role" | "update_plan" | "update_settings";
   amount?: number;
   note: string;
   timestamp: string;
@@ -31,7 +31,7 @@ const INITIAL_USERS: AdminUser[] = [
     id: "usr_1001",
     display_name: "hosenmdliakot",
     email: "hosenmdliakot@gmail.com",
-    role: "admin", // Admin by default for the owner!
+    role: "admin",
     token_balance: 20,
     connected_pages_count: 2,
     created_at: "2026-11-13",
@@ -99,7 +99,9 @@ export function getAdminAuditLog(): AdminAuditEntry[] {
   }
 }
 
-export function logAdminAction(entry: Omit<AdminAuditEntry, "id" | "timestamp">): void {
+export function logAdminAction(
+  entry: Omit<AdminAuditEntry, "id" | "timestamp">
+): void {
   if (typeof window === "undefined") return;
   const list = getAdminAuditLog();
   list.unshift({
@@ -111,7 +113,11 @@ export function logAdminAction(entry: Omit<AdminAuditEntry, "id" | "timestamp">)
   window.dispatchEvent(new Event("admin_data_updated"));
 }
 
-export function creditUserTokens(userId: string, amount: number, note: string): boolean {
+export function creditUserTokens(
+  userId: string,
+  amount: number,
+  note: string
+): boolean {
   const users = getAdminUsers();
   const user = users.find((u) => u.id === userId);
   if (!user) return false;
@@ -119,7 +125,6 @@ export function creditUserTokens(userId: string, amount: number, note: string): 
   user.token_balance += amount;
   saveAdminUsers(users);
 
-  // If target is current active user, also update local app state
   try {
     const rawApp = localStorage.getItem("ai_automation_app_state");
     if (rawApp) {
@@ -152,7 +157,11 @@ export function creditUserTokens(userId: string, amount: number, note: string): 
   return true;
 }
 
-export function debitUserTokens(userId: string, amount: number, note: string): boolean {
+export function debitUserTokens(
+  userId: string,
+  amount: number,
+  note: string
+): boolean {
   const users = getAdminUsers();
   const user = users.find((u) => u.id === userId);
   if (!user) return false;
@@ -160,7 +169,6 @@ export function debitUserTokens(userId: string, amount: number, note: string): b
   user.token_balance = Math.max(0, user.token_balance - amount);
   saveAdminUsers(users);
 
-  // Update app state if current user
   try {
     const rawApp = localStorage.getItem("ai_automation_app_state");
     if (rawApp) {
@@ -207,4 +215,150 @@ export function toggleUserRole(userId: string): void {
     action: "change_role",
     note: `Role changed to ${user.role}`,
   });
+}
+
+export async function fetchAdminOverview(): Promise<{
+  live: boolean;
+  users: AdminUser[];
+  auditLogs: AdminAuditEntry[];
+  error?: string;
+}> {
+  try {
+    const res = await fetch("/api/admin/overview", { cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    if (res.status === 503 && data?.demoMode) {
+      return {
+        live: false,
+        users: getAdminUsers(),
+        auditLogs: getAdminAuditLog(),
+      };
+    }
+    if (!res.ok) {
+      return {
+        live: true,
+        users: [],
+        auditLogs: [],
+        error: data?.error || "Failed to load admin data",
+      };
+    }
+    return {
+      live: true,
+      users: data.users || [],
+      auditLogs: data.auditLogs || [],
+    };
+  } catch {
+    return {
+      live: false,
+      users: getAdminUsers(),
+      auditLogs: getAdminAuditLog(),
+    };
+  }
+}
+
+export async function adminUpdateTokens(params: {
+  userId: string;
+  action: "credit" | "debit";
+  amount: number;
+  note: string;
+}): Promise<{ ok: boolean; live: boolean; error?: string }> {
+  const res = await fetch("/api/admin/tokens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => null);
+
+  if (res.status === 503 && data?.demoMode) {
+    if (params.action === "credit") {
+      creditUserTokens(params.userId, params.amount, params.note);
+    } else {
+      debitUserTokens(params.userId, params.amount, params.note);
+    }
+    return { ok: true, live: false };
+  }
+
+  if (!res.ok) {
+    return { ok: false, live: true, error: data?.error || "Token update failed" };
+  }
+  return { ok: true, live: true };
+}
+
+export async function adminUpdateUserRoleOrStatus(params: {
+  userId: string;
+  role?: "admin" | "individual";
+  status?: "active" | "suspended";
+}): Promise<{ ok: boolean; live: boolean; error?: string }> {
+  const res = await fetch("/api/admin/users/role", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => null);
+
+  if (res.status === 503 && data?.demoMode) {
+    const users = getAdminUsers();
+    const target = users.find((u) => u.id === params.userId);
+    if (target) {
+      if (params.role) target.role = params.role;
+      if (params.status) target.status = params.status;
+      saveAdminUsers(users);
+      logAdminAction({
+        admin_name: "SuperAdmin",
+        target_user: target.email,
+        action: "change_role",
+        note: [
+          params.role ? `Role -> ${params.role}` : null,
+          params.status ? `Status -> ${params.status}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    }
+    return { ok: true, live: false };
+  }
+
+  if (!res.ok) {
+    return { ok: false, live: true, error: data?.error || "User update failed" };
+  }
+  return { ok: true, live: true };
+}
+
+export async function adminSavePlatformSettings(
+  config: PlatformConfig
+): Promise<{ ok: boolean; live: boolean; error?: string }> {
+  savePlatformConfig(config);
+  const res = await fetch("/api/admin/settings", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+  const data = await res.json().catch(() => null);
+
+  if (res.status === 503 && data?.demoMode) {
+    return { ok: true, live: false };
+  }
+  if (!res.ok) {
+    return { ok: false, live: true, error: data?.error || "Settings update failed" };
+  }
+  return { ok: true, live: true };
+}
+
+export async function adminSavePricingPlans(
+  config: PlatformConfig
+): Promise<{ ok: boolean; live: boolean; error?: string }> {
+  savePlatformConfig(config);
+  const res = await fetch("/api/admin/pricing", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plans: config.plans }),
+  });
+  const data = await res.json().catch(() => null);
+
+  if (res.status === 503 && data?.demoMode) {
+    return { ok: true, live: false };
+  }
+  if (!res.ok) {
+    return { ok: false, live: true, error: data?.error || "Pricing update failed" };
+  }
+  return { ok: true, live: true };
 }

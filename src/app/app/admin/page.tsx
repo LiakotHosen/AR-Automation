@@ -3,42 +3,48 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { getAdminUsers, getAdminAuditLog, AdminUser, AdminAuditEntry } from "@/lib/adminStore";
-import { getPlatformConfig } from "@/lib/config";
 import {
-  ShieldAlert,
+  fetchAdminOverview,
+  AdminUser,
+  AdminAuditEntry,
+} from "@/lib/adminStore";
+import {
   Users,
   Coins,
   DollarSign,
-  TrendingUp,
   Settings,
   UserCheck,
   CreditCard,
-  Bell,
   ArrowRight,
-  ShieldCheck,
   History,
+  Database,
+  AlertCircle,
 } from "lucide-react";
 import { FacebookIcon } from "@/components/icons/SocialIcons";
 
 export default function AdminDashboardPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditEntry[]>([]);
-  const [config] = useState(getPlatformConfig());
+  const [isLiveDb, setIsLiveDb] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const update = () => {
-      setUsers(getAdminUsers());
-      setAuditLogs(getAdminAuditLog());
+    const load = async () => {
+      const res = await fetchAdminOverview();
+      setIsLiveDb(res.live);
+      setUsers(res.users);
+      setAuditLogs(res.auditLogs);
+      setError(res.error || null);
     };
-    update();
-    window.addEventListener("admin_data_updated", update);
-    return () => window.removeEventListener("admin_data_updated", update);
+    void load();
+    const onLocalUpdate = () => void load();
+    window.addEventListener("admin_data_updated", onLocalUpdate);
+    return () => window.removeEventListener("admin_data_updated", onLocalUpdate);
   }, []);
 
   const totalTokens = users.reduce((acc, u) => acc + u.token_balance, 0);
   const totalPages = users.reduce((acc, u) => acc + u.connected_pages_count, 0);
-  const estimatedRevenue = users.length * 15; // sample estimate
+  const estimatedRevenue = users.length * 15;
 
   return (
     <DashboardLayout>
@@ -46,12 +52,26 @@ export default function AdminDashboardPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
                 MASTER ADMIN CONTROL
               </span>
+              {isLiveDb !== null && (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1 ${
+                    isLiveDb
+                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                      : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                  }`}
+                >
+                  <Database className="w-3 h-3" />
+                  {isLiveDb
+                    ? "Supabase Backend Live"
+                    : "Local Demo Mode (add .env.local for Supabase)"}
+                </span>
+              )}
             </div>
-            <h1 className="text-2xl font-bold text-white mt-1">Admin Management Center</h1>
+            <h1 className="text-2xl font-bold text-white mt-1.5">Admin Management Center</h1>
             <p className="text-xs text-neutral-400">
               Manage platform users, credit tokens, update pricing plans, and configure support credentials.
             </p>
@@ -72,6 +92,13 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
         </div>
+
+        {error && (
+          <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {/* 4 Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -200,7 +227,13 @@ export default function AdminDashboardPage() {
                     <td className="py-3 px-4">{user.connected_pages_count}</td>
                     <td className="py-3 px-4 text-neutral-400">{user.created_at}</td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-400 font-semibold">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                          user.status === "suspended"
+                            ? "bg-rose-500/20 text-rose-300"
+                            : "bg-emerald-500/20 text-emerald-400"
+                        }`}
+                      >
                         {user.status}
                       </span>
                     </td>
